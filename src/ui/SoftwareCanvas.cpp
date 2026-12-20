@@ -16,7 +16,22 @@
 #include <vector>
 
 namespace ghovlz {
+
+
 namespace {
+
+int nextGlyph(const std::string& str, size_t& i) {
+    const unsigned char b = str[i++];
+    if (b < 128) return b;
+    if (b < 194 || b > 244) return 0xfffd;
+    int count = b < 224 ? 1 : b < 240 ? 2 : 3;
+    int cp = b & (63 >> count);
+    while (count--) {
+        if (i == str.size() || (str[i] & 192) != 128) return 0xfffd;
+        cp = (cp << 6) | (str[i++] & 63);
+    }
+    return cp <= 0x10ffff ? cp : 0xfffd;
+}
 
 struct FontFile {
     std::vector<unsigned char> bytes;
@@ -89,7 +104,7 @@ Image loadImageRgba(const std::string& path) {
 class SoftwareCanvas final : public Canvas {
 public:
     SoftwareCanvas(int w, int h) : w_(w), h_(h), px_(static_cast<size_t>(w) * static_cast<size_t>(h) * 4, 0) {
-        const std::string assets = GHOVLZ_ASSETS_DIR;
+        const auto& assets = assetDirectory();
         // Linux bundles OFL faces. Windows DirectWrite uses Segoe UI and Bahnschrift;
         // these files are the same metrics-ish fallback if this canvas runs there.
         regular_ = loadFont(assets + "/fonts/SourceSans3-Regular.ttf");
@@ -118,6 +133,7 @@ public:
     void end() override {}
 
     void clear(Color color) override {
+        color=themed(color);
         for (int i = 0; i < w_ * h_; ++i) {
             uint8_t* p = &px_[static_cast<size_t>(i) * 4];
             p[0] = color.r;
@@ -128,6 +144,7 @@ public:
     }
 
     void fillRect(Rect r, Color color) override {
+        color=themed(color);
         int x0 = std::max(0, static_cast<int>(std::floor(r.x)));
         int y0 = std::max(0, static_cast<int>(std::floor(r.y)));
         int x1 = std::min(w_, static_cast<int>(std::ceil(r.x + r.w)));
@@ -146,6 +163,7 @@ public:
     }
 
     void fillRoundRect(Rect r, float radius, Color color) override {
+        color=themed(color);
         const float rad = std::min(radius, std::min(r.w, r.h) * 0.5f);
         int x0 = std::max(0, static_cast<int>(std::floor(r.x)));
         int y0 = std::max(0, static_cast<int>(std::floor(r.y)));
@@ -161,6 +179,7 @@ public:
     }
 
     void fillEllipse(float cx, float cy, float rx, float ry, Color color) override {
+        color=themed(color);
         if (rx <= 0.f || ry <= 0.f)
             return;
         int x0 = std::max(0, static_cast<int>(std::floor(cx - rx)));
@@ -212,6 +231,7 @@ public:
             fillRect({x, y, text.size() * size * 0.5f, size}, color.withAlpha(40));
             return;
         }
+        color=themed(color);
         const float scale = stbtt_ScaleForPixelHeight(&font.info, size);
         int ascent = 0, descent = 0, lineGap = 0;
         stbtt_GetFontVMetrics(&font.info, &ascent, &descent, &lineGap);
@@ -219,7 +239,8 @@ public:
         const int fontId = &font == &wordmark_ ? 2 : (&font == &bold_ ? 1 : 0);
         const int pxSize = std::max(1, static_cast<int>(std::lround(size)));
         float pen = x;
-        for (unsigned char ch : text) {
+        for (size_t i=0; i<text.size();) {
+            const int ch = nextGlyph(text,i);
             const Glyph& glyph = glyphFor(font, fontId, pxSize, ch, scale);
             if (glyph.gw > 0 && glyph.gh > 0) {
                 for (int row = 0; row < glyph.gh; ++row) {
@@ -246,7 +267,8 @@ public:
             return text.size() * size * 0.5f;
         const float scale = stbtt_ScaleForPixelHeight(&font.info, size);
         float w = 0.f;
-        for (unsigned char ch : text) {
+        for (size_t i=0; i<text.size();) {
+            const int ch = nextGlyph(text,i);
             int ax = 0, lsb = 0;
             stbtt_GetCodepointHMetrics(&font.info, ch, &ax, &lsb);
             w += ax * scale;

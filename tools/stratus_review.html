@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GHOVLZ | Stratus performance review</title>
+<style>
+:root{background:#121313;color:#f4f4f4;color-scheme:dark;font:14px "Segoe UI",system-ui,sans-serif;--orange:#ffbe6b;--mint:#76ddbe}
+*{box-sizing:border-box}body{margin:auto;padding:20px;max-width:1380px}header,nav,.line,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between}h1{font-size:25px;letter-spacing:-.5px;margin:6px 0}h2{font-size:20px;margin:4px 0 12px}
+strong{color:var(--orange);font-size:12px;letter-spacing:1.25px}button,select,input{border:1px solid #434645;border-radius:6px;background:#292b2b;color:#eee;font:600 14px "Segoe UI",sans-serif;padding:8px 10px}button,select{cursor:pointer}button:hover{border-color:var(--mint)}button.primary{background:var(--mint);border-color:var(--mint);color:#14271e}#save{background:var(--orange);color:#281908}p,summary,small,.small{color:#bfc4c1;line-height:1.5}small,.small{font-size:13px}nav{margin-top:18px}#stats{margin-left:auto;color:var(--mint)}main{margin:12px 0;display:grid;grid-template-columns:minmax(0,1fr) 365px;gap:12px}aside,article,details{background:#1b1d1d;border-radius:10px;border:1px solid #363939}article{height:clamp(430px,58vh,700px);overflow:auto}aside,details{padding:18px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{text-align:left;padding:9px 12px}td{border-bottom:1px solid #2b2e2d}th{position:sticky;top:0;background:#252727;color:#d1d4d2;font-size:12px}tbody tr:hover{background:#282b29;cursor:pointer}tr.selected{background:#284438}tr.selected td:first-child{box-shadow:inset 3px 0 var(--mint)}.mark,.check{color:var(--orange)}.muted{color:var(--mint)}.small{font-variant-numeric:tabular-nums}#wave{display:block;width:100%;margin:10px 0;background:#101111;border-radius:5px}.line{justify-content:space-between;margin:10px 0}input[type=number]{width:84px}label{display:flex;align-items:center;gap:8px}#why{min-height:42px;margin:8px 0}#notice{color:var(--orange)}#mapping{display:flex;gap:15px;flex-wrap:wrap;margin:12px 0}#mapping input{width:67px}summary{cursor:pointer}footer{margin-top:12px}input{accent-color:var(--mint)}#part{display:flex;gap:6px}#part button[aria-pressed=true]{background:#29463b;color:var(--mint);border-color:#387d65}button:focus-visible{outline:2px solid var(--orange)}
+@media(max-width:880px){main{display:flex;flex-direction:column}aside{order:-1}article{height:365px}body{padding:12px}}
+</style>
+<header><div><strong>GHOVLZ &nbsp; / &nbsp; STRATUS 3.5</strong><h1 id="song"></h1><div class="small" id="sub"></div></div><div class="line"><button id="csv">Save cue sheet</button><button id="save">Save part MIDI</button></div></header>
+<div style="margin-top:10px;color:var(--orange)" id="tune"></div><nav><div id="part"></div><select id="section" aria-label="Song section"></select><select id="filter" aria-label="Show"><option>All hits</option><option>Check first</option><option>Detected cuts</option><option>Mutes</option><option>Edited</option></select><span id="stats"></span></nav>
+<main><article id="scroll"><table><thead><tr><th>Bar &middot; beat</th><th>Section</th><th>Grip</th><th>Attack</th><th>Off after</th><th>Evidence</th></tr></thead><tbody id="grid"></tbody></table></article>
+<aside><strong id="at"></strong><h2 id="chord"></h2><div class="small" id="frets"></div>
+<svg id="wave" viewBox="0 0 340 117" role="img" aria-label="Pitch energy with tab end and inferred release"></svg>
+<div class="small"><span class="mark">Orange</span> original gate &nbsp; <span class="muted">Mint</span> MIDI release</div>
+<p id="why"></p><label class="line">Articulation <select id="kind"></select></label>
+<div class="line"><label>Gate (ms) <input id="gate" type="number" min="20"></label><label>Velocity <input id="vel" type="number" min="1" max="119"></label></div>
+<div class="line"><button id="prev">Previous</button><button id="reset">Reset hit</button><button id="next">Next</button></div>
+<div class="small" id="switch"></div></aside></main>
+<details><summary>Kontakt mapping, switch timing and release settings</summary>
+<div id="mapping"></div>
+<p>The starting map assumes the full Stratus 3.5 keyswitch layout and Kontakt C3 = MIDI 60. Confirm these numbers in the loaded instrument's TACT page. Use normal sustained notes for ringing grips, including a chord you stop with your hand. Choke plays a fresh dead stroke. Note-off triggers the instrument's enabled release samples. Use separate instruments per side. Start at bar 1, with the parts on channel 1 of their own instances.</p>
+<p>Each switch leads its grip, then releases just after the attack. Keep latching active. Chords use the actual tab pitches. Set Strum mode off and use a small Poly Input window for chord recognition. Switching while a string is sounding can vary by instrument mapping.</p></details>
+<footer><small>Changes stay in this window. Save each part to keep your edits. No audio or Kontakt connection.</small><span id="notice" role="status"></span></footer>
+<script id="data" type="application/json">/*PERFORMANCE_DATA*/null</script>
+<script id="midi">// Standard MIDI files. One part per instance, switch and musical notes on channel 1.
+const PPQ=960;
+function encodeMidi(song,part){
+ const keys=song.mapping;
+ const ids=Object.values(keys);
+ if(ids.some(n=>!Number.isInteger(n)||n<0||n>127)||new Set(ids).size!==ids.length)
+    throw Error('Use a different MIDI number from 0 to 127 for each switch.');
+ const tickms=PPQ*song.bpm/60000, tick=q=>Math.round(q*PPQ),ms=t=>Math.round(t*tickms);
+ const lead=ms(song.lead);
+ const shift=song.noteShift;
+ if(!Number.isInteger(shift)||shift<0||shift>12)throw Error('Check Stratus tuning.');
+ const real=part.hits.flatMap(h=>h.n.map(n=>n+shift));
+ if(real.some(n=>n<40||n>94))throw Error('A fretted pitch falls outside the Stratus layout.');
+ if(ids.some(n=>n>=Math.min(...real)&&n<=Math.max(...real)))throw Error('Choose switches outside the fretted range.');
+ const name=new TextEncoder().encode(part.name+' - Stratus');
+ const vlq=n=>{if(!Number.isInteger(n)||n<0||n>268435455) throw Error('Bad MIDI timing');
+     const v=[n&127];while((n=Math.floor(n/128)))v.unshift(128|(n&127));return v};
+ const tempo=Math.round(60000000/song.bpm);
+ const data=[0,255,3,...vlq(name.length),...name,0,255,81,3,(tempo>>16)&255,(tempo>>8)&255,tempo&255,0,255,88,4,4,2,24,8];
+ let events=[];
+ const add=(at,off,k,v,ks)=>{
+   if(k<0||k>127||v<1||v>127||off<=at)throw Error('Check key, gate or velocity.');
+   events.push([at,ks?1:2,144,k,v],[off,0,128,k,0])
+ };
+ part.hits.forEach((r,i)=>{
+   const start=tick(r.q),following=part.hits[i+1];
+   const next=following?tick(following.q):start+ms(r.span);
+   const end=Math.min(next-1,start+ms(r.gate));
+   const prev=i?tick(part.hits[i-1].q):-1;
+   const ks=Math.max(0,prev+1,start-lead);
+   const nextKS=Math.max(start+1,next-lead);
+   // Keep the switch down across all string attacks, and repeat it on
+   // every grip so playback can start in the middle of a phrase.
+   const tones=r.type==='Choke'?r.n.slice(0,1):r.n;
+   const spread=Math.max(0,Math.min(ms(2.1),Math.floor((end-start-2)/tones.length)));
+   const ksEnd=Math.min(nextKS-1,Math.max(start+spread*(tones.length-1)+1,start+ms(23)));
+   if(ksEnd<=ks) throw Error('Choose a shorter switch lead.');
+   add(ks,ksEnd,keys[r.type],80,true);
+   tones.forEach((n,j)=>add(start+j*spread,end,n+shift,Math.max(1,Math.min(r.type==='Staccato'?109:119,r.v-j*2)),false));
+ });
+ events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[3]-b[3]);
+ let t=0;const active=new Set();
+ for(const [at,priority,status,n,v] of events){
+  if((status===144)===active.has(n))throw Error('Overlapping or dangling note at '+at);
+  if(status===144)active.add(n);else active.delete(n);
+  data.push(...vlq(at-t),status,n,v);t=at;
+ }
+ if(active.size)throw Error('Stuck MIDI key');
+ const last=Math.max(...song.parts.map(p=>{const r=p.hits.at(-1);return tick(r.q)+ms(r.span)}));
+ data.push(...vlq(Math.max(0,last-t)),255,47,0);
+ const n=data.length;
+ return Uint8Array.from([77,84,104,100,0,0,0,6,0,0,0,1,PPQ>>8,PPQ&255,
+     77,84,114,107,(n>>24)&255,(n>>16)&255,(n>>8)&255,n&255,...data])
+}
+
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const song=JSON.parse($('data').textContent), original=JSON.parse(JSON.stringify(song));
+let side=0, focusHit=0, visible=[];
+const part=()=>song.parts[side], hit=()=>part().hits[focusHit];
+const position=r=> (1+Math.floor(r.q/4))+' / '+(r.q%4+1).toFixed(2);
+const cut=r=>['both sides','energy drop'].includes(r.lift);
+const edited=i=>['type','v','gate'].some(k=>original.parts[side].hits[i][k]!==part().hits[i][k]);
+const bounds=(id,min,max)=>Math.max(min,Math.min(max,Math.round(Number($(id).value))));
+function draw(){
+ const a=hit();
+ document.querySelector('aside').hidden=!a;
+ if(!a)return;
+ $('at').textContent=part().name+'   /   '+position(a)+'   /   '+a.qsec.toFixed(3)+' s in source';
+ $('chord').textContent=a.chord+'   '+a.section;
+ $('frets').textContent='Low to high   '+a.frets.map(x=>x<0?'x':x).join('   ')+'   /   MIDI '+a.n.map(n=>n+song.noteShift).join(' ');
+ const x=ms=>(9+Math.max(0,Math.min(1,ms/a.window))*322).toFixed(2);
+ const pts=a.trace.map((v,i)=>x(a.window*i/(a.trace.length-1))+','+(8+Math.min(30,Math.max(0,6-v))*3.25).toFixed(2)).join(' ');
+ const line=(ms,c,d)=>'<path d="M'+x(ms)+' 4v109" stroke="'+c+'" stroke-width="2" stroke-dasharray="'+d+'"/>';
+ $('wave').innerHTML='<path d="M9 28H331 M9 67H331 M9 106H331" stroke="#2e3433"/><polygon fill="#263030" points="9,111 '+pts+' 331,111"/><polyline points="'+pts+'" stroke="#d8e4e6" stroke-width="1.6" fill="none"/>'+line(a.gate,'#76ddbe','none')+line(a.tab,'#ffbe6b','3 4');
+ $('why').textContent='Analysis used '+a.why+' / '+a.lift+'. Tab '+a.tab+' ms. '+(a.cut?'Energy fell '+a.drop.toFixed(1)+' dB near '+a.cut+' ms. ':'')+(a.review?'Check by ear. ':'')+(a.drum?'Drum nearby.':'');
+ $('kind').value=a.type;$('gate').max=a.span-6;$('gate').value=a.gate;
+ $('vel').max=a.type==='Staccato'?109:119;$('vel').value=a.v;
+ $('switch').textContent='Switch '+song.mapping[a.type]+'   /   '+song.lead+' ms before pick   /   '+a.window+' ms view';
+ const j=visible.indexOf(focusHit);
+ $('prev').disabled=j<=0;$('next').disabled=j>=visible.length-1;
+}
+function choose(i,scroll){
+ const old=$('grid').querySelector('.selected');if(old)old.classList.remove('selected');
+ focusHit=i;
+ const row=$('r'+i);if(row){row.classList.add('selected');if(scroll)row.scrollIntoView({block:'center'})}
+ draw();
+}
+function refresh(scroll=false){
+ const f=$('filter').selectedIndex;
+ const body=document.createDocumentFragment();visible=[];
+ part().hits.forEach((a,i)=>{
+  if($('section').value&&$('section').value!==a.section)return;
+  if(![true,a.review,cut(a),a.type==='Mute',edited(i)][f])return;
+  visible.push(i);
+  const row=document.createElement('tr');row.id='r'+i;row.tabIndex=0;
+  row.onclick=()=>choose(i,false);
+  row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(i,false)}};
+  [position(a),a.section,a.chord,a.type,a.gate+' ms',edited(i)?'Edited':a.review?'Check':a.lift].forEach((str,k)=>{
+   const td=row.insertCell();td.textContent=str;if(k===5&&a.review)td.className='check';
+   if(k===3&&a.type==='Mute')td.className='muted';
+  });
+  body.append(row);
+ });
+ $('grid').replaceChildren(body);$('stats').textContent=visible.length+' / '+part().hits.length+' hits';
+ if(!visible.length){$('grid').insertRow().insertCell().textContent='No matching hits';focusHit=-1;draw();return}
+ choose(visible.includes(focusHit)?focusHit:visible[0],scroll);
+}
+function changeSide(i){
+ side=i;focusHit=0;
+ Array.from($('part').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ const old=$('section').value;
+ $('section').replaceChildren(new Option('All sections',''));
+ const names=new Set(part().hits.map(h=>h.section));names.forEach(s=>$('section').add(new Option(s,s)));
+ if(names.has(old))$('section').value=old;
+ $('scroll').scrollTop=0;refresh();
+}
+$('song').textContent=song.title;
+$('tune').textContent=song.noteShift?'Set Kontakt instrument Tune to -'+song.noteShift+' semitones on both parts. MIDI pitches are raised by '+song.noteShift+' to clear the low keyswitches. Leave the keyswitches and track transpose unchanged.':'Set Kontakt instrument Tune and track transpose to 0.';
+$('sub').textContent=song.bpm+' BPM   /   4 beats per bar   /   '+song.tuning.join('  ')+'   /   Inferred from the mix and tab';
+song.parts.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.name;b.onclick=()=>changeSide(i);$('part').append(b)});
+Object.keys(song.mapping).forEach(s=>$('kind').add(new Option(s,s)));
+$('section').onchange=$('filter').onchange=()=>{focusHit=-1;$('scroll').scrollTop=0;refresh()};
+$('prev').onclick=()=>choose(visible[visible.indexOf(focusHit)-1],true);
+$('next').onclick=()=>choose(visible[visible.indexOf(focusHit)+1],true);
+$('reset').onclick=()=>{part().hits[focusHit]={...original.parts[side].hits[focusHit]};refresh()};
+$('kind').onchange=$('gate').onchange=$('vel').onchange=()=>{
+ const a=hit();a.type=$('kind').value;a.v=bounds('vel',1,a.type==='Staccato'?109:119);a.gate=bounds('gate',20,a.span-6);refresh();
+};
+for(const key of [...Object.keys(song.mapping),'lead']){
+ const s=document.createElement('label'),v=document.createElement('input'),lead=key==='lead';
+ s.textContent=lead?'Lead (ms)':key;v.type='number';v.id='map'+key;
+ v.min=lead?1:0;v.max=lead?40:127;
+ v.value=lead?song.lead:song.mapping[key];s.append(v);$('mapping').append(s);
+ v.onchange=()=>{const n=bounds(v.id,+v.min,+v.max);if(lead)song.lead=n;else song.mapping[key]=n;v.value=n;draw()};
+}
+
+function save(data,ext,type){
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type}));
+ a.href=url;a.download=part().name+' - Stratus.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ $('notice').textContent='Exported all '+part().hits.length+' hits on '+part().name;
+}
+$('save').onclick=()=>{try{save(encodeMidi(song,part()),'mid','audio/midi')}catch(e){$('notice').textContent=e.message}};
+$('csv').onclick=()=>{
+ const head=['Quarter','Source seconds','Section','Grip','MIDI pitches','Kontakt Tune','Type','Switch','Lead ms','Velocity','Tab ms','Gate ms','Drop ms','Review','Changed','Evidence'];
+ const data=part().hits.map((r,i)=>[r.q,r.qsec,r.section,r.chord,r.n.map(n=>n+song.noteShift).join(' '),-song.noteShift,r.type,song.mapping[r.type],song.lead,r.v,r.tab,r.gate,r.cut,r.review,edited(i),r.why+' / '+r.lift]);
+ const field=v=>'"'+(typeof v==='string'&&/^[\s=+@-]/.test(v)?"'":"")+String(v).replaceAll('"','""')+'"';
+ save([head,...data].map(row=>row.map(field).join(',')).join('\r\n'),'csv','text/csv');
+};
+changeSide(0);
+</script></html>

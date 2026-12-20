@@ -1,0 +1,25 @@
+GHOVLZ Sampler guitar recordings
+All three banks use the Creative Commons CC0 1.0 public domain dedication.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Bridge-Clean.wav
+FreePats FSBS Electric Guitar Clean #1, bridge small, 2026-08-07
+https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+EGuitarFSBS-clean-bridge-small-SFZ+WAV-20260807.7z
+13 picked notes from a Fender guitar with clean amplifier processing.
+
+Spanish-Nylon.wav
+FreePats Spanish classical guitar by roberto@zenvoid.org, 2019-06-18
+https://freepats.zenvoid.org/Guitar/acoustic-guitar.html
+SpanishClassicalGuitar-SFZ-20190618.7z
+48 nylon-string guitar notes.
+
+The two instruments above were packed at 44.1 kHz with tools/pack_guitars.py.
+
+Bridge-DI.wav
+FreePats FSBS Electric Guitar Direct, bridge pickup, 2022-09-11
+https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+EGuitarFSBS-direct-SFZ+WAV-20220911.7z
+120 direct Fender recordings across 19 root notes, with four takes per
+velocity layer. Trimmed, level matched and tail faded, then packed into
+48 kHz mono PCM with tools/pack_direct.py. No amp or cabinet applied.

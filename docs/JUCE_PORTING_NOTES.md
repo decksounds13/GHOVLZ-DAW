@@ -16,10 +16,10 @@ A source gate rejects the old framework's type names, module headers, Projucer f
 | `AudioProcessorValueTreeState`, `AudioParameterFloat` | `Param` (`id`, `min`, `max`, `skew`, choices) and `DeviceState.params` | Project code |
 | `ValueTree` / `.xml` projects | Folder format in `docs/PROJECT_FORMAT.md`, nlohmann/json 3.11.3 | MIT |
 | `AudioDeviceManager`, WASAPI, ASIO wrappers | miniaudio 0.11.22. WASAPI on Windows, ALSA on Linux | Public domain or MIT-0 |
-| ASIO | Not linked. Proprietary Steinberg ASIO SDK, optional later via `ASIO_SDK_DIR`. GPLv3 variant not used | Proprietary, not bundled |
+| ASIO | Optional Windows build via `GHOVLZ_WITH_ASIO` and `GHOVLZ_ASIO_SDK_DIR` | Proprietary, not bundled |
 | `VST3PluginFormat`, `AudioPluginFormatManager` | VST3 SDK 3.8.1 (`v3.8.1_build_84`) hosting classes, plus `PluginHost` | MIT (this tag). 3.7 is not used |
 | Out-of-process scan | `GhovlzPluginScan` child process. Non-zero exit appends the path to a blacklist file | Project code |
-| `MessageManager` / timer | The platform loop (Win32 or X11) paints and polls MIDI. The audio callback only calls `Engine::process` | Project code |
+| `MessageManager` / timer | SDL3 drives window events and painting. RtMidi delivers input to the engine by callback. | SDL3 (zlib) and project code |
 | `LookAndFeel`, `Component` | `Canvas` + `paintFrame`. No widget toolkit | Project code |
 | Direct2D renderer inside the old framework | `Direct2DCanvas`: D3D11 device, DXGI flip-model swap chain, Direct2D 1.1 device context, DirectWrite | Windows SDK |
 | Software / OpenGL fallback | WARP (`D3D_DRIVER_TYPE_WARP`) when hardware D3D11 fails, then `SoftwareCanvas` if Direct2D cannot be created. Linux always uses `SoftwareCanvas` | Project code |
@@ -67,7 +67,7 @@ Windows audio is WASAPI through miniaudio, shared or exclusive, with the Pro Aud
 
 ### Message loop
 
-`runWindow` is Win32 on Windows and X11 on Linux. Keys 1–8 switch views. Space toggles play. The audio callback does not paint. `--screenshot <dir>` paints every view on the software canvas and exits, which is how Linux CI and this VM produce PNGs without a GPU.
+`runWindow` uses SDL3 on all desktop targets. Keys 1–8 switch the original views and 9 opens the Assistant roadmap. Space toggles play. The audio callback does not paint. `--screenshot <dir>` paints every view on the software canvas and exits.
 
 ## 3. What was easy, what was hard, how sound was checked
 

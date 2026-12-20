@@ -7,6 +7,7 @@ GHOVLZ DAW v0.1 does not vendor JUCE, Gin, melatonin_blur, or the ASIO SDK.
 | Library | Version | License |
 | --- | --- | --- |
 | Catch2 | 3.7.1 | Boost Software License 1.0 |
+| SDL3 | 3.2.28 | zlib. See `LICENSE.txt` in the fetched SDL source. |
 | nlohmann/json | 3.11.3 | MIT |
 | RtMidi | 6.0.0 | MIT. Copyright (c) 2003-2023 Gary P. Scavone |
 | miniaudio | 0.11.22 | Public domain or MIT-0, at the user's choice. David Reid |

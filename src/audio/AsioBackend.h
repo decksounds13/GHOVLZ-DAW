@@ -1,35 +1,35 @@
 #pragma once
-
-#include <string>
+#include "audio/AudioSettings.h"
+#include <memory>
 
 namespace ghovlz {
-
 class Engine;
 
-// Our ASIO host. The Steinberg SDK is not in this repository. CMake downloads
-// it into the build tree, or GHOVLZ_ASIO_SDK_DIR points at a local copy.
 class AsioBackend {
 public:
-    static bool sdkAvailable() {
-#if defined(GHOVLZ_WITH_ASIO)
-        return true;
-#else
-        return false;
-#endif
-    }
-    static const char* licenseNote() {
-        return "Steinberg ASIO SDK 2.3.4 is fetched at configure time or read from "
-               "GHOVLZ_ASIO_SDK_DIR. It is not committed. A closed-source release "
-               "still needs Steinberg's proprietary licence.";
-    }
-    std::string open(Engine* engine, const std::string& device, int sampleRate, int frames);
+    AsioBackend();
+    ~AsioBackend();
+    AsioBackend(const AsioBackend&) = delete;
+    AsioBackend& operator=(const AsioBackend&) = delete;
+    static void enumerate(AudioDevices&);
+    std::string open(Engine*,const AudioSettings&,void* owner);
     void close();
-    bool running() const { return opened_; }
-    const char* name() const;
-
+    bool needsReopen() const;
+    bool refreshLatency();
+    bool showPanel();
+    const AsioRuntime& state() const {return state_;}
+    const std::string& name() const {return name_;}
+    bool hasInput() const {return hasInput_;}
+#ifdef GHOVLZ_ASIO_TEST
+    // Tests exercise the real callback and driver lifecycle without COM registration.
+    std::string testDriver(void*,Engine*,const AudioSettings&);
+#endif
 private:
-    bool opened_ = false;
+    struct Host;
+    std::unique_ptr<Host> host_;
+    std::string start(Engine*,const AudioSettings&,void*);
     std::string name_;
+    AsioRuntime state_;
+    bool hasInput_=false;
 };
-
-} // namespace ghovlz
+}

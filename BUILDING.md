@@ -1,8 +1,8 @@
 # Building GHOVLZ! DAW
 
-This is a CMake project. There is no Projucer file and there is no JUCE module path to set. CMake downloads the libraries it is allowed to fetch (Catch2, nlohmann/json, RtMidi, miniaudio, stb, and the VST3 SDK). You do not install those by hand.
+This is a CMake project. CMake fetches SDL3, Catch2, nlohmann/json, RtMidi, miniaudio, stb and the VST3 SDK. SDL3 is linked statically with its audio subsystem disabled. Audio and MIDI devices stay under the DAW's control.
 
-Windows playback defaults to WASAPI. ASIO is optional and is not stored in this repository. See the ASIO section below.
+The Windows desktop detects an interface at startup and supports WASAPI and ASIO. ASIO is optional and is not stored in this repository. See the ASIO section below.
 
 ## What to install
 
@@ -90,7 +90,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## Linux
 
-The Linux build is for development and for the screenshot pass. It uses the same sources. Direct2D is Windows-only; Linux draws with the software canvas and opens an X11 window.
+Linux uses SDL3 for the window and events. The software canvas draws into a reusable SDL texture. Install the X11 development packages for desktop testing.
 
 ```bash
 sudo apt-get install -y ninja-build pkg-config g++ cmake libasound2-dev libx11-dev libxext-dev xvfb fonts-liberation
@@ -111,6 +111,12 @@ Screenshots of every main view:
 "./build/bin/RELEASE/GHOVLZ DAW" --screenshot docs/screenshots
 ```
 
+## Native desktop checks
+
+CTest runs `native_window` with SDL's dummy video driver. It creates a hidden window and draws the Assistant preview without starting audio or MIDI. Run `GHOVLZ DAW --window-smoke` without the dummy driver to exercise the local display backend. The screenshot command also writes `assistant.png`.
+
+The macOS build selects the Objective-C++ VST3 loader and the SDL window. Treat macOS as experimental until a Mac build and hardware tests pass.
+
 ## ASIO
 
 The Steinberg ASIO SDK is not in this repository. Its terms do not allow us to commit the headers, the sources, or a vendored copy. CMake downloads `ASIO-SDK_2.3.4_2025-10-15.zip` into the `build` directory when you configure on Windows. `GHOVLZ_WITH_ASIO` defaults to ON on Windows and OFF everywhere else. The download stays in the build tree.
@@ -121,9 +127,9 @@ If you already have the SDK, point CMake at it and it will not download anything
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DGHOVLZ_ASIO_SDK_DIR=C:\SDKs\ASIOSDK
 ```
 
-The directory must contain `common\asio.h`. Turn the backend off with `-DGHOVLZ_WITH_ASIO=OFF`. The app then uses WASAPI only.
+The SDK directory must contain `common\asio.h`, `common\iasiodrv.h` and their supporting headers. Turn the backend off with `-DGHOVLZ_WITH_ASIO=OFF`. The app then uses WASAPI only.
 
-In the running app, WASAPI is the default. Choose ASIO by passing an `AudioSettings` whose `backend` is `"asio"` (shared or exclusive WASAPI uses `"wasapi"`). A closed-source release that links ASIO still needs Steinberg's proprietary licence. CI fails if `asio.h`, `iasiodrv.h`, `asiodrivers.cpp`, or the other SDK filenames are ever committed. The check is `python tools/check_no_asio_sdk.py`.
+The Windows host enumerates registered ASIO drivers and opens the selected COM interface directly. It uses only the SDK common headers. The driver simulator is compiled exclusively into GhovlzTests. Run the [guitar setup checks](docs/ASIO.md) on real hardware after CTest. Use Settings → Audio setup to override automatic selection. A closed-source release that links ASIO still needs Steinberg's proprietary licence. CI fails if `asio.h`, `iasiodrv.h`, `asiodrivers.cpp`, or the other SDK filenames are ever committed. The check is `python tools/check_no_asio_sdk.py`.
 
 ## Licenses that affect the build
 

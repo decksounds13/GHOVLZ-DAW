@@ -1,37 +1,17 @@
 #pragma once
-
-#include "ui/Canvas.h"
-
-#include <string>
-
+#include "ui/Studio.h"
 namespace ghovlz {
-
-class Engine;
-class Project;
-
-enum class View { Arrangement, Session, Perform, Mixer, Device, Piano, Browser, Plugin };
-
+struct StudioPrompt;
 struct Frame {
-    const Project* project = nullptr;
-    const Engine* engine = nullptr;
-    View view = View::Arrangement;
-    bool playing = false;
-    bool recording = false;
-    double playhead = 0;
-    float cpu = 0;
+    Studio* studio = nullptr;
     const char* backend = "CPU";
     const char* audioBackend = "Off";
     std::string midiPort;
-    float pluginGain = 0.5f;
     bool pluginLoaded = false;
+    ProcessUsage usage{};
+    StudioPrompt* prompt=nullptr;
 };
-
+void paintScopeWindow(Canvas&,const Frame&,int module,float mx,float my,bool full);
 void paintFrame(Canvas& canvas, const Frame& frame);
-
-// Top-bar hit targets, in the same coordinates paintFrame uses.
-enum class Hit { None, Arr, Ses, Perf, Mix, Play, Stop, Rec, Loop, Metro };
-
-Hit hitTest(float x, float y, int width, int height);
-View viewFromHit(Hit hit, View current);
-
+void drawZoomLens(Canvas&,float x,float y,float radius,Color ink,float weight);
 } // namespace ghovlz
